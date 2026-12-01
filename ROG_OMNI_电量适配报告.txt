@@ -1,0 +1,39 @@
+﻿ROG Falchion RX Low Profile 经 ROG OMNI 的只读电量适配报告
+2026-11-29 · Windows · FerrisPulse 2.4.3.0
+驱动文件  ASUS_ROG_Falchion_RX_Low_Profile_OMNI.fp-driver.cs
+
+适配范围
+OMNI 接收器的 USB 标识为 0B05:1ACE。驱动仅为配对表中 PID 为 1B06 的键盘创建电量条目。配对列表和电量查询均走同一接收器实例的厂商集合。驱动不操作配对、灯效、固件、DPI 或回报率，不读取标准键盘输入集合。
+
+本机验证
+通过 Windows .NET Framework v4.0.30319 的 csc.exe（/langversion:5）编译，并通过本机 FerrisPulse 导入器的 ValidateAndCompileScript。调用该导入器编译出的驱动 QueryDevices()，返回一个 Keyboard 条目，电量 58%，IsCharging=false，IsChargingUnknown=false。用户确认处于 2.4 GHz 模式、电量约 50% 到 60%、未充电。
+同次测试也观察到未取得有效应答的轮次。此时驱动将当前充电状态标为未知，有历史电量时显示最后读数，首次无读数时保留未知。已检验非目标配对项、截短回复、越界百分比及空闲值的过滤。充电中状态遵循 G-Helper 源码，本次未采集充电中的实机帧。
+
+协议记录
+以下均为本机 HID API 的 64 字节报告。首字节为 Report ID，偏移从 0 起算。两条 TX 的前三字节分别如下，后续 61 字节全为 00。RX 为本次直接查询收到的完整原始字节。
+
+1. 配对表。MI_02&Col01，UsagePage FF02，Usage 0001，Input/Output 64，Feature 0。
+TX 前缀  01 A0 00
+RX
+01 A0 00 01 00 06 1B 02 04 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+偏移 5、6 的 06 1B 按小端序解出配对子设备 1B06。
+
+2. 键盘电量。MI_02&Col02，UsagePage FF00，Usage 0001，Input/Output 64，Feature 0。
+TX 前缀  02 12 01
+RX
+02 12 01 00 00 00 3A 02 00 00 14 3A 29 0F 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+偏移 11 的 3A 表示 58%。偏移 9 的 00 表示未充电，01 表示充电中。其他状态值保留未知。本次回包偏移 6 也为 3A，选择偏移 11 的依据是 Falchion 型号专用解析函数。
+
+协议来源
+G-Helper 型号定义与 Falchion.ParseBattery
+https://github.com/seerge/g-helper/blob/5e20ce4d8d88e30a055a3a4bfa93a512258b8caa/app/Peripherals/Keyboard/Models/Falchion.cs
+G-Helper 电量查询与充电标志
+https://github.com/seerge/g-helper/blob/5e20ce4d8d88e30a055a3a4bfa93a512258b8caa/app/Peripherals/Keyboard/AsusKeyboard.cs
+FerrisPulse 的 OMNI 配对查询与 Windows HID 通道
+https://github.com/Ferris-echo/FerrisPulse/blob/37616f806c5a50740b93c82569d1646d56fb61f7/src/Hardware/AsusDeviceHelper.cs
